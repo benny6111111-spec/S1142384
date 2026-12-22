@@ -5,14 +5,23 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.example.s1142384.ui.theme.S1142384Theme
@@ -33,7 +42,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun ExamScreen(modifier: Modifier = Modifier) {
+    val hint = "請在畫布塗鴉，再按「辨識」"
     var target by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf(hint) }
+    val strokes = remember { mutableStateListOf<SnapshotStateList<Offset>>() }
 
     Row(modifier = modifier.fillMaxSize()) {
         // 左邊：標題和動物
@@ -63,9 +75,12 @@ fun ExamScreen(modifier: Modifier = Modifier) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = { }) { Text("辨識") }
                 Spacer(modifier = Modifier.width(20.dp))
-                Button(onClick = { }) { Text("清除") }
+                Button(onClick = {
+                    strokes.clear()
+                    message = hint
+                }) { Text("清除") }
                 Spacer(modifier = Modifier.width(20.dp))
-                Text("請在畫布塗鴉，再按「辨識」")
+                Text(message)
             }
             Spacer(modifier = Modifier.height(8.dp))
             Canvas(
@@ -73,7 +88,31 @@ fun ExamScreen(modifier: Modifier = Modifier) {
                     .fillMaxWidth()
                     .weight(1f)
                     .border(2.dp, Color.Blue)
-            ) { }
+                    .clipToBounds()
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = { start ->
+                                message = ""
+                                strokes.add(mutableStateListOf(start))
+                            },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                strokes.lastOrNull()?.add(change.position)
+                            }
+                        )
+                    }
+            ) {
+                strokes.forEach { points ->
+                    val path = Path()
+                    path.moveTo(points.first().x, points.first().y)
+                    points.forEach { path.lineTo(it.x, it.y) }
+                    drawPath(
+                        path = path,
+                        color = Color.Black,
+                        style = Stroke(width = 8f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    )
+                }
+            }
         }
     }
 }
