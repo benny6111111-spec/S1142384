@@ -25,6 +25,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.example.s1142384.ui.theme.S1142384Theme
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.common.model.RemoteModelManager
+import com.google.mlkit.vision.digitalink.recognition.*
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,6 +43,34 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+fun recognize(strokes: List<List<Offset>>, target: String, show: (String) -> Unit) {
+    val ink = Ink.builder()
+    strokes.forEach { points ->
+        val stroke = Ink.Stroke.builder()
+        points.forEach { stroke.addPoint(Ink.Point.create(it.x, it.y)) }
+        ink.addStroke(stroke.build())
+    }
+    val id = DigitalInkRecognitionModelIdentifier.fromLanguageTag("zxx-Zsym-x-autodraw") ?: return
+    val model = DigitalInkRecognitionModel.builder(id).build()
+    show("辨識中（第一次需下載模型）...")
+    RemoteModelManager.getInstance()
+        .download(model, DownloadConditions.Builder().build())
+        .addOnSuccessListener {
+            val recognizer = DigitalInkRecognition.getClient(
+                DigitalInkRecognizerOptions.builder(model).build()
+            )
+            recognizer.recognize(ink.build())
+                .addOnSuccessListener { result ->
+                    val text = result.candidates.firstOrNull()?.text ?: "無法辨識"
+                    val answer = target.substringAfter("(").substringBefore(")")
+                    val judge = if (text.equals(answer, ignoreCase = true)) "答對了！" else "與題目不符！"
+                    show("辨識結果: $text，$judge")
+                }
+                .addOnFailureListener { show("辨識失敗: ${it.message}") }
+        }
+        .addOnFailureListener { show("模型下載失敗: ${it.message}") }
+}
+
 @Composable
 fun ExamScreen(modifier: Modifier = Modifier) {
     val hint = "請在畫布塗鴉，再按「辨識」"
@@ -48,7 +79,6 @@ fun ExamScreen(modifier: Modifier = Modifier) {
     val strokes = remember { mutableStateListOf<SnapshotStateList<Offset>>() }
 
     Row(modifier = modifier.fillMaxSize()) {
-        // 左邊：標題和動物
         Column(modifier = Modifier.width(160.dp)) {
             Text("動物塗鴉 (張丞翔)")
             Spacer(modifier = Modifier.height(20.dp))
@@ -70,10 +100,12 @@ fun ExamScreen(modifier: Modifier = Modifier) {
             }
         }
 
-        // 右邊：按鈕和畫布
         Column(modifier = Modifier.weight(1f).fillMaxHeight().padding(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = { }) { Text("辨識") }
+                Button(onClick = {
+                    if (strokes.isEmpty()) message = "請先塗鴉"
+                    else recognize(strokes, target) { message = it }
+                }) { Text("辨識") }
                 Spacer(modifier = Modifier.width(20.dp))
                 Button(onClick = {
                     strokes.clear()
