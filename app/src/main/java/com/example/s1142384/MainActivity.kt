@@ -4,14 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.border
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,20 +33,27 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun ExamScreen(modifier: Modifier = Modifier) {
+    var target by remember { mutableStateOf("") }
+
     Row(modifier = modifier.fillMaxSize()) {
         // 左邊：標題和動物
         Column(modifier = Modifier.width(160.dp)) {
             Text("動物塗鴉 (張丞翔)")
             Spacer(modifier = Modifier.height(20.dp))
-            Text("上下捲動，點選動物")
+            Text(if (target == "") "上下捲動，點選動物" else "請畫出 $target")
             Spacer(modifier = Modifier.height(20.dp))
-            Column {
-                listOf(R.drawable.fish, R.drawable.sheep, R.drawable.dove).forEach { id ->
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                listOf(
+                    R.drawable.fish to "幸福魚 (fish)",
+                    R.drawable.sheep to "喜樂羊 (sheep)",
+                    R.drawable.dove to "平安鴿 (dove)"
+                ).forEach { (id, name) ->
                     Image(
                         painter = painterResource(id = id),
-                        contentDescription = null,
-                        modifier = Modifier.size(150.dp)
+                        contentDescription = name,
+                        modifier = Modifier.size(150.dp).clickable { target = name }
                     )
+                    Spacer(modifier = Modifier.height(30.dp))
                 }
             }
         }
